@@ -4,7 +4,7 @@ import {
   UserRound,
   Building2,
   Network,
-  FileCheck2,
+  // FileCheck2,
   ArrowUpRight,
   ClipboardList,
   GraduationCap,
