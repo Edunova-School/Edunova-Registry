@@ -1,6 +1,5 @@
-
 import { useEffect, useMemo, useState, type ElementType } from "react";
-
+import { SectionLoading } from "../components/Loading";
 import {
   ArrowRight,
   Search,
@@ -60,6 +59,7 @@ type DepartmentRequest = {
   status: RequestStatus;
   rawStatus: string;
   registryComment: string;
+  reviews: ProgrammeChangeRequest["reviews"];
 };
 
 type ReviewDecision = "APPROVED" | "REJECTED";
@@ -167,6 +167,7 @@ const mapProgrammeChangeRequest = (
     rawStatus: request.status,
 
     registryComment: registryReview?.comments || "",
+    reviews,
   };
 };
 
@@ -238,72 +239,81 @@ export default function ChangeOfDepartment() {
   }, [refreshKey]);
 
   // Registry requests
-  useEffect(() => {
-    let active = true;
 
-    const fetchRequests = async () => {
-      try {
-        setLoading(true);
-        setError("");
+useEffect(() => {
+  let active = true;
 
-        const response = await getRegistryProgrammeChangeRequests({
-          page: currentPage,
-          per_page: PAGE_SIZE,
-        });
+  const fetchRequests = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        if (!active) return;
+      const response = await getRegistryProgrammeChangeRequests({
+        page: currentPage,
+        per_page: PAGE_SIZE,
+        ...(statusFilter !== "All" && {
+          status: statusFilter,
+        }),
+      });
 
-        if (response.success) {
-          const mappedRequests = (response.data.items ?? []).map(
-            mapProgrammeChangeRequest
-          );
+      if (!active) return;
 
-          setRequests(mappedRequests);
-          setTotalRequests(response.data.total ?? 0);
-        } else {
-          setError(response.message || "Unable to load programme change requests.");
-        }
-      } catch (err) {
-        console.error("Programme change requests error:", err);
+      if (response.success) {
+        const mappedRequests = (response.data.items ?? []).map(
+          mapProgrammeChangeRequest
+        );
 
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load programme change requests."
-          );
-        }
-      } finally {
-        if (active) setLoading(false);
+        setRequests(mappedRequests);
+        setTotalRequests(response.data.total ?? 0);
+      } else {
+        setError(
+          response.message || "Unable to load programme change requests."
+        );
       }
-    };
+    } catch (err) {
+      console.error("Programme change requests error:", err);
 
-    fetchRequests();
+      if (active) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load programme change requests."
+        );
+      }
+    } finally {
+      if (active) setLoading(false);
+    }
+  };
 
-    return () => {
-      active = false;
-    };
-  }, [currentPage, refreshKey]);
+  fetchRequests();
+
+  return () => {
+    active = false;
+  };
+}, [currentPage, refreshKey, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(totalRequests / PAGE_SIZE));
+useEffect(() => {
+  if (currentPage > totalPages) {
+    setCurrentPage(totalPages);
+  }
+}, [currentPage, totalPages]);
 
-  const filteredRequests = useMemo(() => {
-    return requests.filter((item) => {
-      const searchValue = search.toLowerCase();
+const filteredRequests = useMemo(() => {
+  const searchValue = search.toLowerCase().trim();
 
-      const matchesSearch =
-        item.studentName.toLowerCase().includes(searchValue) ||
-        item.matricNumber.toLowerCase().includes(searchValue) ||
-        item.id.toLowerCase().includes(searchValue) ||
-        item.currentDepartment.toLowerCase().includes(searchValue) ||
-        item.proposedDepartment.toLowerCase().includes(searchValue);
+  if (!searchValue) return requests;
 
-      const matchesStatus =
-        statusFilter === "All" || item.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [requests, search, statusFilter]);
+  return requests.filter((item) => {
+    return (
+      item.studentName.toLowerCase().includes(searchValue) ||
+      item.matricNumber.toLowerCase().includes(searchValue) ||
+      item.id.toLowerCase().includes(searchValue) ||
+      item.currentDepartment.toLowerCase().includes(searchValue) ||
+      item.proposedDepartment.toLowerCase().includes(searchValue)
+    );
+  });
+}, [requests, search]);
 
   const handleReview = async (
     request: DepartmentRequest,
@@ -353,29 +363,21 @@ export default function ChangeOfDepartment() {
     }
   };
 
-  const handleApprove = (request: DepartmentRequest) => {
-    handleReview(
-      request,
-      "APPROVED",
-      "The request has been reviewed and approved by Registry."
-    );
-  };
+const openDecisionModal = (reviewDecision: ReviewDecision) => {
+  setDecision(reviewDecision);
+  setDecisionComment("");
+  setShowDecisionModal(true);
+};
 
-  const openRejectModal = () => {
-    setDecision("REJECTED");
-    setDecisionComment("");
-    setShowDecisionModal(true);
-  };
+const handleConfirmReview = async () => {
+  if (!selectedRequest || !decisionComment.trim()) return;
 
-  const handleReject = async () => {
-    if (!selectedRequest || !decisionComment.trim()) return;
-
-    await handleReview(
-      selectedRequest,
-      "REJECTED",
-      decisionComment.trim()
-    );
-  };
+  await handleReview(
+    selectedRequest,
+    decision,
+    decisionComment.trim()
+  );
+};
 
   const closeDecisionModal = () => {
     setShowDecisionModal(false);
@@ -480,47 +482,50 @@ export default function ChangeOfDepartment() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            title="Total Requests"
-            value={dashboard.total_requests}
-            description="All programme change requests"
-            icon={FileText}
-            bg="bg-slate-100"
-            color="text-slate-700"
-            loading={dashboardLoading}
-          />
+        {dashboardLoading ? (
+  <SectionLoading
+    text="Loading request statistics..."
+    className="col-span-full"
+  />
+) : (
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <StatCard
+      title="Total Requests"
+      value={dashboard.total_requests}
+      description="All programme change requests"
+      icon={FileText}
+      bg="bg-slate-100"
+      color="text-slate-700"
+    />
 
-          <StatCard
-            title="Awaiting Registry Review"
-            value={dashboard.awaiting_registry_review}
-            description="Require Registry attention"
-            icon={Clock}
-            bg="bg-amber-50"
-            color="text-amber-700"
-            loading={dashboardLoading}
-          />
+    <StatCard
+      title="Awaiting Registry Review"
+      value={dashboard.awaiting_registry_review}
+      description="Require Registry attention"
+      icon={Clock}
+      bg="bg-amber-50"
+      color="text-amber-700"
+    />
 
-          <StatCard
-            title="Awaiting Receiving Department"
-            value={dashboard.awaiting_receiving_department}
-            description="Already forwarded"
-            icon={Send}
-            bg="bg-blue-50"
-            color="text-blue-700"
-            loading={dashboardLoading}
-          />
+    <StatCard
+      title="Awaiting Receiving Department"
+      value={dashboard.awaiting_receiving_department}
+      description="Already forwarded"
+      icon={Send}
+      bg="bg-blue-50"
+      color="text-blue-700"
+    />
 
-          <StatCard
-            title="Receiving Department Decisions"
-            value={dashboard.receiving_department_decisions}
-            description="Decisions by receiving departments"
-            icon={CheckCircle2}
-            bg="bg-green-50"
-            color="text-green-700"
-            loading={dashboardLoading}
-          />
-        </div>
+    <StatCard
+      title="Receiving Department Decisions"
+      value={dashboard.receiving_department_decisions}
+      description="Decisions by receiving departments"
+      icon={CheckCircle2}
+      bg="bg-green-50"
+      color="text-green-700"
+    />
+  </div>
+)}
       </section>
 
       {/* Action Messages */}
@@ -575,27 +580,22 @@ export default function ChangeOfDepartment() {
 
                 <select
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
                   className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm text-slate-600 outline-none focus:border-[#14263F] sm:w-60"
                 >
                   <option value="All">All Request Statuses</option>
-                  <option value="Awaiting Registry Review">
+
+                  <option value="AWAITING_REGISTRY_REVIEW">
                     Awaiting Registry Review
                   </option>
-                  <option value="Awaiting Receiving Department">
-                    Awaiting Receiving Department
-                  </option>
-                  <option value="Receiving Department Approved">
+
+                  <option value="RECEIVING_DEPARTMENT_APPROVED">
                     Receiving Department Approved
                   </option>
-                  <option value="Receiving Department Declined">
-                    Receiving Department Declined
-                  </option>
-                  <option value="Returned to Originating Department">
-                    Returned to Originating Department
-                  </option>
                 </select>
-
                 <ChevronDown
                   size={15}
                   className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -632,11 +632,8 @@ export default function ChangeOfDepartment() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-16 text-center text-sm text-slate-500"
-                  >
-                    Loading programme change requests...
+                  <td colSpan={7} className="px-5 py-12">
+                    <SectionLoading text="Loading programme change requests..." />
                   </td>
                 </tr>
               ) : (
@@ -896,20 +893,68 @@ export default function ChangeOfDepartment() {
                 </div>
               </div>
 
-              {/* Registry Feedback */}
-              {selectedRequest.registryComment && (
-                <div>
-                  <h3 className="mb-3 text-sm font-semibold text-slate-800">
-                    Registry Comment
-                  </h3>
+              {/* Complete Review History */}
+<div>
+  <div className="mb-3 flex items-center gap-2">
+    <ClipboardCheck size={17} className="text-[#B8901F]" />
+    <h3 className="text-sm font-semibold text-slate-800">
+      Review History
+    </h3>
+  </div>
 
-                  <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-4">
-                    <p className="text-sm leading-6 text-slate-600">
-                      {selectedRequest.registryComment}
-                    </p>
-                  </div>
-                </div>
-              )}
+  {selectedRequest.reviews && selectedRequest.reviews.length > 0 ? (
+    <div className="space-y-3">
+      {selectedRequest.reviews.map((review, index) => (
+        <div
+          key={`${review.stage}-${review.reviewed_at ?? index}-${index}`}
+          className="rounded-lg border border-slate-200 bg-slate-50/60 p-4"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">
+                {review.stage.replace(/_/g, " ")}
+              </p>
+
+              <p className="mt-1 text-xs text-slate-400">
+                {review.reviewed_at
+                  ? `Reviewed: ${formatDate(review.reviewed_at)}`
+                  : "Review date not provided"}
+              </p>
+            </div>
+
+            <span
+              className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                review.decision === "APPROVED"
+                  ? "bg-green-100 text-green-700"
+                  : review.decision === "REJECTED"
+                    ? "bg-red-100 text-red-700"
+                    : "bg-amber-100 text-amber-700"
+              }`}
+            >
+              {review.decision.replace(/_/g, " ")}
+            </span>
+          </div>
+
+          <div className="mt-3">
+            <p className="text-xs font-medium text-slate-400">
+              REVIEW COMMENTS
+            </p>
+
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              {review.comments || "No comments provided."}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <p className="text-sm text-slate-500">
+        No review history is available for this request.
+      </p>
+    </div>
+  )}
+</div>
 
               {/* Status */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
@@ -943,7 +988,7 @@ export default function ChangeOfDepartment() {
 
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
-                      onClick={() => handleApprove(selectedRequest)}
+                      onClick={() => openDecisionModal("APPROVED")}
                       disabled={actionLoading}
                       className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#14263F] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1E3A5F] disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -952,7 +997,7 @@ export default function ChangeOfDepartment() {
                     </button>
 
                     <button
-                      onClick={openRejectModal}
+                      onClick={() => openDecisionModal("REJECTED")}
                       disabled={actionLoading}
                       className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-50"
                     >
@@ -1044,7 +1089,7 @@ export default function ChangeOfDepartment() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-semibold text-[#14263F]">
-                  Reject Request
+                  {decision === "APPROVED" ? "Approve Request" : "Reject Request"}
                 </h2>
 
                 <p className="mt-1 text-xs text-slate-500">
@@ -1063,14 +1108,20 @@ export default function ChangeOfDepartment() {
 
             <div className="mt-5">
               <label className="mb-2 block text-sm font-medium text-slate-700">
-                Reason for rejection
+                {decision === "APPROVED"
+                ? "Approval comment"
+                : "Reason for rejection"}
               </label>
 
               <textarea
                 value={decisionComment}
                 onChange={(e) => setDecisionComment(e.target.value)}
                 rows={4}
-                placeholder="Explain why this request is being rejected..."
+              placeholder={
+                  decision === "APPROVED"
+                    ? "Enter your approval comment..."
+                    : "Explain why this request is being rejected..."
+                }
                 className="w-full resize-none rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-[#14263F] focus:ring-2 focus:ring-[#14263F]/5"
               />
 
@@ -1089,11 +1140,19 @@ export default function ChangeOfDepartment() {
               </button>
 
               <button
-                onClick={handleReject}
+                onClick={handleConfirmReview}
                 disabled={!decisionComment.trim() || actionLoading}
-                className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`rounded-lg px-4 py-2.5 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  decision === "APPROVED"
+                    ? "bg-[#14263F] hover:bg-[#1E3A5F]"
+                    : "bg-red-700 hover:bg-red-800"
+                }`}
               >
-                {actionLoading ? "Processing..." : "Confirm Rejection"}
+                {actionLoading
+                  ? "Processing..."
+                  : decision === "APPROVED"
+                    ? "Confirm Approval"
+                    : "Confirm Rejection"}
               </button>
             </div>
           </div>
@@ -1112,7 +1171,6 @@ function StatCard({
   icon: Icon,
   bg,
   color,
-  loading,
 }: {
   title: string;
   value: number;
@@ -1120,7 +1178,6 @@ function StatCard({
   icon: ElementType;
   bg: string;
   color: string;
-  loading: boolean;
 }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1129,7 +1186,7 @@ function StatCard({
           <p className="text-sm text-slate-500">{title}</p>
 
           <h3 className="mt-3 text-3xl font-semibold tracking-tight text-[#14263F]">
-            {loading ? "—" : value.toLocaleString()}
+            {value.toLocaleString()}
           </h3>
         </div>
 

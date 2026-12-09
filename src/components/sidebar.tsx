@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
-
+import { registryLogout } from "../lib/api";
 const barLists = [
   {
     list: "Dashboard",
@@ -48,20 +48,20 @@ export default function Sidebar({
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleLogout = async () => {
-    if (loggingOut) return;
+const handleLogout = async () => {
+  if (loggingOut) return;
 
-    setLoggingOut(true);
+  setLoggingOut(true);
 
-    try {
-      // Connect department logout API here later.
-    } catch (error) {
-      console.error("Logout request failed:", error);
-    } finally {
-      setConfirmingLogout(false);
-      navigate("/login", { replace: true });
-    }
-  };
+  try {
+    await registryLogout();
+  } catch (error) {
+    console.error("Logout request failed:", error);
+  } finally {
+    setConfirmingLogout(false);
+    navigate("/login", { replace: true });
+  }
+};
 
   return (
     <div className="bg-white h-screen w-72 flex flex-col shadow-2xl">

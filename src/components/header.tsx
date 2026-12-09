@@ -8,7 +8,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
+import { registryLogout } from "../lib/api";
 interface HeaderProps {
   onMenuClick?: () => void;
 }
@@ -44,22 +44,20 @@ export default function Header({ onMenuClick }: HeaderProps) {
     day: "numeric",
   });
 
-  const handleLogout = async () => {
-    if (loggingOut) return;
+const handleLogout = async () => {
+  if (loggingOut) return;
 
-    setLoggingOut(true);
+  setLoggingOut(true);
 
-    try {
-      // Connect department logout API here later.
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    } catch (error) {
-      console.error("Logout request failed:", error);
-    } finally {
-      setShowSettings(false);
-      setConfirmingLogout(false);
-      navigate("/", { replace: true });
-    }
-  };
+  try {
+    await registryLogout();
+  } catch (error) {
+    console.error("Logout request failed:", error);
+  } finally {
+    setConfirmingLogout(false);
+    navigate("/login", { replace: true });
+  }
+};
 
   const settingDropdowns = [
     { icon: HelpCircle, action: "Help", color: "text-black/70" },

@@ -340,7 +340,15 @@ export const registryLogin = (payload: RegistryLoginPayload) =>
     auth: false,
     body: JSON.stringify(payload),
   });
-
+export const registryLogout = async () => {
+  try {
+    return await apiFetch("/auth/logout", {
+      method: "POST",
+    });
+  } finally {
+    clearSession();
+  }
+};
   export interface RegistryStaffRecord {
   user_id: string;
   staff_profile_id: string;
@@ -544,8 +552,6 @@ export interface ProgrammeChangeReviewPayload {
 export const getRegistryProgrammeChangeDashboard = () =>
   apiFetch("/registrar/programme-change/registry/dashboard");
 
-
-// Registry programme change requests
 export const getRegistryProgrammeChangeRequests = (params?: {
   page?: number;
   per_page?: number;
@@ -568,9 +574,10 @@ export const getRegistryProgrammeChangeRequests = (params?: {
   const queryString = query.toString();
 
   return apiFetch(
-    `/registrar/programme-change/registry/requests${queryString ? `?${queryString}` : ""}`
+    `/programme-change/registry/requests${queryString ? `?${queryString}` : ""}`
   );
 };
+// Registry programme change requests
 
 
 // Programme change review history/queue
