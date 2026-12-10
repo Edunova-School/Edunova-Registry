@@ -428,9 +428,12 @@ export const createRegistryStaff = (payload: CreateRegistryStaffPayload) =>
     method: "POST",
     body: JSON.stringify(payload),
   });
-export const resendRegistryStaffActivation = (userId: string) =>
-  apiFetch(`/registrar/staffs/${userId}/resend-activation`, {
+export const resendRegistryStaffActivation = (email: string) =>
+  apiFetch("/auth/staff/resend-verification", {
     method: "POST",
+    body: JSON.stringify({
+      email,
+    }),
   });
 export const updateRegistryStaffStatus = (
   userId: string,

@@ -372,7 +372,7 @@ const handleResendActivation = async () => {
   setActivationMessage("");
 
   try {
-    const response = await resendRegistryStaffActivation(selectedStaff.id);
+    const response = await resendRegistryStaffActivation(selectedStaff.email);
     setActivationMessage(
       response.message || "Activation email sent successfully."
     );
